@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stardust-collector-v1.3.0';
+const CACHE_NAME = 'stardust-collector-v1.3.1';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {

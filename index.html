@@ -309,7 +309,7 @@
     </div>
 
     <div class="hero-block interactive">
-      <div class="game-badge">VERSÃO 1.3 • PLANETA TERRA & BATALHA ESPACIAL</div>
+      <div class="game-badge">VERSÃO 1.3.1 • PLANETA TERRA & BATALHA ESPACIAL</div>
       <h1 class="game-title">STAR DUST<br>COLLECTOR</h1>
       <p class="game-sub">Explore a Órbita da Terra e setores profundos, aspire poeira estelar e enfrente amigos no Modo Rivalidade!</p>
       <div class="menu-actions">
@@ -478,7 +478,7 @@
     // =========================================================
     // 1. PWA / SERVICE WORKER AUTO-UPDATE HANDLER
     // =========================================================
-    const APP_VERSION = '1.3.0';
+    const APP_VERSION = '1.3.1';
     let waitingWorker = null;
 
     if ('serviceWorker' in navigator) {
@@ -1722,8 +1722,10 @@
           if (keys['KeyW'] || keys['ArrowUp']) turnY -= 1;
           if (keys['KeyS'] || keys['ArrowDown']) turnY += 1;
 
-          shipYaw -= turnX * 1.9 * dt;
-          shipPitch = THREE.MathUtils.clamp(shipPitch - turnY * 1.4 * dt, -0.75, 0.75);
+          const targetYawRate = -turnX * 1.85;
+          const targetPitchRate = -turnY * 1.25;
+          shipYaw += targetYawRate * dt;
+          shipPitch = THREE.MathUtils.clamp(shipPitch + targetPitchRate * dt * 0.85, -0.55, 0.55);
 
           const maxSpd = getShipSpeed() * (isBoostActive || keys['ShiftLeft'] ? 1.75 : 1.0);
           const targetSpd = isBrakeActive ? 2 : maxSpd * 0.72;
@@ -1733,9 +1735,15 @@
             Math.sin(shipYaw) * Math.cos(shipPitch),
             Math.sin(shipPitch),
             Math.cos(shipYaw) * Math.cos(shipPitch)
-          );
+          ).normalize();
+
           playerShip.position.addScaledVector(forward, currentSpeed * dt);
-          playerShip.rotation.set(-shipPitch, shipYaw, -turnX * 0.45);
+
+          const targetRoll = THREE.MathUtils.clamp(-turnX * 0.52, -0.65, 0.65);
+          playerShip.rotation.order = 'YXZ';
+          playerShip.rotation.y = shipYaw;
+          playerShip.rotation.x = THREE.MathUtils.lerp(playerShip.rotation.x, -shipPitch, dt * 10);
+          playerShip.rotation.z = THREE.MathUtils.lerp(playerShip.rotation.z, targetRoll, dt * 8);
 
           const camOffset = forward.clone().multiplyScalar(-13.5).add(new THREE.Vector3(0, 4.2, 0));
           camera.position.lerp(playerShip.position.clone().add(camOffset), dt * 7);

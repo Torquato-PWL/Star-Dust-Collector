@@ -34,28 +34,3 @@ self.addEventListener('message', event => {
     self.skipWaiting();
   }
 });
-
-manifest
-
-Exportar
-
-
-{
-  "id": "./",
-  "name": "STAR DUST COLLECTOR",
-  "short_name": "StarDust",
-  "description": "Explore o espaço 3D, aspire poeira estelar e batalhe no modo rivalidade.",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#040711",
-  "theme_color": "#050814",
-  "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
-  ]
-}

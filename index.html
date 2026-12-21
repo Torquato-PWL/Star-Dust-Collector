@@ -1,0 +1,1903 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#050814" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="screen-orientation" content="landscape" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>STAR DUST COLLECTOR</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #040711; color: #eef6ff;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+
+    /* Rotate Device Overlay */
+    #rotate-overlay {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at center, #0e1733 0%, #040711 100%);
+      flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px;
+    }
+    @media (orientation: portrait) and (max-width: 900px) {
+      #rotate-overlay { display: flex; }
+    }
+    .phone-icon {
+      width: 56px; height: 96px; border: 3px solid #38bdf8; border-radius: 12px;
+      margin-bottom: 18px; animation: rotatePhone 2s infinite ease-in-out;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.4);
+    }
+    @keyframes rotatePhone {
+      0%, 20% { transform: rotate(0deg); }
+      50%, 80% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    /* Update Banner */
+    #update-toast {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 9000; background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; display: none; align-items: center; gap: 10px;
+      box-shadow: 0 8px 25px rgba(14, 165, 233, 0.5); pointer-events: auto;
+    }
+    #update-toast button {
+      background: #fff; color: #0f172a; border: none; border-radius: 999px;
+      padding: 5px 12px; font-weight: 800; font-size: 12px; cursor: pointer;
+    }
+
+    /* Respawn Overlay */
+    #respawn-overlay {
+      display: none; position: fixed; inset: 0; z-index: 45;
+      background: radial-gradient(circle, rgba(127, 29, 29, 0.65), rgba(4, 7, 17, 0.88));
+      backdrop-filter: blur(6px);
+      flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; pointer-events: auto;
+    }
+    #respawn-overlay.active { display: flex; }
+    .respawn-count {
+      font-size: 68px; font-weight: 900; color: #f87171;
+      text-shadow: 0 0 30px rgba(239, 68, 68, 0.8);
+      margin: 8px 0;
+    }
+
+    /* Common UI */
+    .screen {
+      position: fixed; inset: 0; z-index: 20;
+      display: none; flex-direction: column; justify-content: space-between;
+      padding: env(safe-area-inset-top, 14px) env(safe-area-inset-right, 18px) env(safe-area-inset-bottom, 14px) env(safe-area-inset-left, 18px);
+      pointer-events: none;
+    }
+    .screen.active { display: flex; }
+    .interactive { pointer-events: auto; }
+
+    .btn {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.9), rgba(37, 99, 235, 0.95));
+      border: 1px solid rgba(125, 211, 252, 0.5);
+      color: #fff; font-weight: 800; letter-spacing: 0.8px;
+      padding: 11px 22px; border-radius: 12px; cursor: pointer;
+      font-size: 14px; text-transform: uppercase;
+      box-shadow: 0 6px 20px rgba(2, 132, 199, 0.35);
+      transition: transform 0.12s, filter 0.12s;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border-color: #fde68a; color: #fff;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.4);
+    }
+    .btn-purple {
+      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+      border-color: #ddd6fe;
+      box-shadow: 0 6px 20px rgba(139, 92, 246, 0.4);
+    }
+    .btn-danger {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+      border-color: #fca5a5;
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
+    }
+    .btn-ghost {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #e2e8f0; backdrop-filter: blur(8px);
+    }
+    .btn-sm { padding: 7px 13px; font-size: 12px; border-radius: 9px; }
+
+    /* Title / Main Menu */
+    #menu-screen {
+      background: radial-gradient(circle at 70% 50%, transparent 15%, rgba(4, 7, 17, 0.72) 85%);
+      justify-content: space-between;
+    }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+    .pill-stat {
+      background: rgba(10, 17, 36, 0.8); border: 1px solid rgba(56, 189, 248, 0.3);
+      backdrop-filter: blur(8px); padding: 7px 14px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700;
+    }
+    .hero-block { max-width: 460px; margin-left: 16px; }
+    .game-badge {
+      display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 2px;
+      color: #38bdf8; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px; border-radius: 6px; margin-bottom: 8px;
+    }
+    .game-title {
+      font-size: clamp(28px, 4.8vw, 46px); font-weight: 900; line-height: 1.02;
+      background: linear-gradient(180deg, #ffffff 10%, #7dd3fc 60%, #38bdf8 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 18px rgba(56, 189, 248, 0.45));
+      margin-bottom: 8px;
+    }
+    .game-sub { font-size: 13px; color: #94a3b8; margin-bottom: 18px; line-height: 1.4; }
+    .menu-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn-play-main {
+      font-size: 16px; padding: 14px 30px;
+      animation: pulseGlow 2.2s infinite ease-in-out;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(14, 165, 233, 0.55); }
+      50% { box-shadow: 0 0 32px rgba(56, 189, 248, 0.9); }
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(3, 6, 16, 0.78); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal-card {
+      width: min(820px, 96vw); max-height: 88vh;
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.95), rgba(9, 13, 28, 0.98));
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 18px;
+      padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7); overflow-y: auto;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(148, 163, 184, 0.15); padding-bottom: 10px; }
+    .modal-header h2 { font-size: 18px; font-weight: 800; color: #38bdf8; letter-spacing: 0.6px; }
+    .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .item-card {
+      background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .item-card.selected { border-color: #38bdf8; background: rgba(14, 165, 233, 0.16); }
+    .item-title { font-weight: 800; font-size: 15px; color: #f8fafc; }
+    .item-desc { font-size: 12px; color: #94a3b8; line-height: 1.35; }
+    .bar-bg { width: 100%; height: 7px; background: rgba(15, 23, 42, 0.9); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); border-radius: 999px; transition: width 0.25s; }
+
+    /* Minimalist Flight HUD */
+    #hud-screen { justify-content: space-between; }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .hud-compact-bar {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: rgba(9, 14, 28, 0.75); border: 1px solid rgba(56, 189, 248, 0.28);
+      backdrop-filter: blur(8px); padding: 7px 14px; border-radius: 999px;
+    }
+    .tank-wrap { display: flex; align-items: center; gap: 7px; }
+    .tank-bar { width: 92px; height: 9px; background: rgba(15, 23, 42, 0.95); border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); }
+    .tank-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22d3ee, #3b82f6); transition: width 0.15s; }
+    .tank-fill.full { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+    .hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #10b981); transition: width 0.15s; }
+    .hp-fill.low { background: linear-gradient(90deg, #ef4444, #dc2626); }
+    .combo-badge {
+      display: none; font-weight: 900; font-size: 13px; color: #fde047;
+      background: rgba(234, 179, 8, 0.18); border: 1px solid rgba(250, 204, 21, 0.5);
+      padding: 3px 9px; border-radius: 999px;
+    }
+    .mode-badge-rivalry {
+      font-size: 11px; font-weight: 900; color: #fca5a5;
+      background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(248, 113, 113, 0.5);
+      padding: 3px 9px; border-radius: 999px;
+    }
+    .hud-drawer {
+      margin-top: 8px; background: rgba(9, 14, 28, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 12px;
+      padding: 10px 14px; font-size: 12px; max-width: 280px;
+      backdrop-filter: blur(8px); display: none;
+    }
+    .hud-drawer.open { display: block; }
+    body.clean-hud .hide-in-clean { display: none !important; }
+
+    /* Radar */
+    #mini-radar {
+      width: 68px; height: 68px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(14, 165, 233, 0.15) 0%, rgba(9, 14, 28, 0.85) 75%);
+      border: 1px solid rgba(56, 189, 248, 0.4); position: relative;
+    }
+
+    /* Mobile Touch Controls */
+    .controls-layer { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; padding-bottom: 4px; }
+    #joystick-zone {
+      width: 134px; height: 134px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.1) 0%, rgba(15, 23, 42, 0.45) 70%);
+      border: 2px solid rgba(56, 189, 248, 0.32); position: relative; touch-action: none;
+    }
+    #joystick-knob {
+      width: 52px; height: 52px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #7dd3fc, #0284c7);
+      border: 2px solid #e0f2fe; position: absolute; left: 39px; top: 39px;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.6); pointer-events: none;
+    }
+    .action-pad { display: flex; align-items: flex-end; gap: 10px; }
+    .touch-btn {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: rgba(15, 23, 42, 0.68); border: 2px solid rgba(148, 163, 184, 0.4);
+      color: #f8fafc; font-weight: 800; font-size: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      backdrop-filter: blur(6px); touch-action: none;
+    }
+    .touch-btn.suction {
+      width: 82px; height: 82px; font-size: 12px;
+      background: radial-gradient(circle, rgba(6, 182, 212, 0.35), rgba(15, 23, 42, 0.8));
+      border-color: #22d3ee; box-shadow: 0 0 20px rgba(34, 211, 238, 0.35);
+    }
+    .touch-btn.laser {
+      width: 66px; height: 66px;
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.35), rgba(15, 23, 42, 0.8));
+      border-color: #f87171; box-shadow: 0 0 16px rgba(239, 68, 68, 0.35);
+    }
+    .touch-btn.missile {
+      width: 66px; height: 66px;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.4), rgba(15, 23, 42, 0.8));
+      border-color: #fbbf24; box-shadow: 0 0 16px rgba(245, 158, 11, 0.4);
+    }
+    .touch-btn.active { transform: scale(0.92); filter: brightness(1.35); border-color: #fde047; }
+
+    /* Toast */
+    #toast-msg {
+      position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #38bdf8;
+      color: #f8fafc; padding: 8px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; z-index: 80; opacity: 0; transition: opacity 0.25s; pointer-events: none;
+      text-align: center;
+    }
+    #toast-msg.show { opacity: 1; }
+
+    input[type="text"] {
+      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 14px; width: 100%;
+    }
+    .mode-selector { display: flex; gap: 8px; }
+    .mode-selector button { flex: 1; }
+  </style>
+</head>
+<body>
+  <div id="rotate-overlay">
+    <div class="phone-icon"></div>
+    <h2 style="color:#38bdf8; margin-bottom:8px;">GIRE O CELULAR</h2>
+    <p style="color:#94a3b8; font-size:14px; max-width:280px;">O <strong>STAR DUST COLLECTOR</strong> foi projetado para tela horizontal (paisagem).</p>
+  </div>
+
+  <div id="update-toast">
+    <span>Nova versão do jogo disponível!</span>
+    <button onclick="applyAppUpdate()">ATUALIZAR AGORA</button>
+  </div>
+
+  <!-- RESPAWN SCREEN -->
+  <div id="respawn-overlay">
+    <div style="font-size:14px; letter-spacing:2px; color:#fca5a5; font-weight:800;">💥 NAVE DESTRUÍDA!</div>
+    <div id="respawn-killer-msg" style="font-size:15px; color:#f8fafc; margin-top:4px;">Você perdeu parte da carga coletada!</div>
+    <div id="respawn-timer" class="respawn-count">5</div>
+    <div style="font-size:12px; color:#cbd5e1;">Renascendo em órbita segura...</div>
+  </div>
+
+  <canvas id="game-canvas"></canvas>
+  <div id="toast-msg"></div>
+
+  <!-- MAIN MENU / HANGAR -->
+  <div id="menu-screen" class="screen active">
+    <div class="top-bar">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <div class="pill-stat interactive"><span>🪙</span><span id="menu-credits">0</span></div>
+        <div class="pill-stat interactive"><span>🎖️</span><span id="menu-rank">Cadete Estelar</span></div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="btn-daily" class="btn btn-gold btn-sm interactive" onclick="claimDailyReward()">🎁 Bônus Diário</button>
+        <button id="btn-audio-menu" class="btn btn-ghost btn-sm interactive" onclick="toggleAudio()">🔊 Som</button>
+        <button class="btn btn-ghost btn-sm interactive" onclick="openModal('settings-modal')">⚙️</button>
+      </div>
+    </div>
+
+    <div class="hero-block interactive">
+      <div class="game-badge">VERSÃO 1.3 • PLANETA TERRA & BATALHA ESPACIAL</div>
+      <h1 class="game-title">STAR DUST<br>COLLECTOR</h1>
+      <p class="game-sub">Explore a Órbita da Terra e setores profundos, aspire poeira estelar e enfrente amigos no Modo Rivalidade!</p>
+      <div class="menu-actions">
+        <button class="btn btn-play-main" onclick="startFlight()">🚀 DECOLAR</button>
+        <button class="btn btn-ghost" onclick="openModal('hangar-modal')">🛸 HANGAR</button>
+        <button class="btn btn-ghost" onclick="openModal('upgrades-modal')">⚡ MELHORIAS</button>
+        <button class="btn btn-ghost" onclick="openModal('regions-modal')">🌍 SETORES</button>
+        <button class="btn btn-purple" onclick="openModal('multiplayer-modal')">⚔️ MULTIPLAYER</button>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#64748b;">
+      <span>Arraste na tela para girar a nave no Hangar</span>
+      <span id="mp-status-footer">Modo Solo</span>
+    </div>
+  </div>
+
+  <!-- FLIGHT HUD -->
+  <div id="hud-screen" class="screen">
+    <div class="hud-top">
+      <div>
+        <div class="hud-compact-bar interactive">
+          <div class="tank-wrap">
+            <span style="font-size:13px;">✨</span>
+            <div class="tank-bar"><div id="hud-tank-fill" class="tank-fill"></div></div>
+            <span id="hud-tank-text" style="font-size:12px; font-weight:800;">0/100</span>
+          </div>
+
+          <div id="hud-hp-wrap" class="tank-wrap" style="display:none;">
+            <span style="color:#475569;">|</span>
+            <span style="font-size:13px;">🛡️</span>
+            <div class="tank-bar" style="width:74px;"><div id="hud-hp-fill" class="hp-fill"></div></div>
+          </div>
+
+          <span style="color:#475569;">|</span>
+          <span style="font-size:13px; font-weight:800; color:#fde047;">🪙 <span id="hud-credits">0</span></span>
+          <span id="hud-combo" class="combo-badge">x2</span>
+          <span id="hud-rivalry-badge" class="mode-badge-rivalry" style="display:none;">⚔️ RIVALIDADE</span>
+          <button id="btn-sell-quick" class="btn btn-gold btn-sm" style="display:none; padding:4px 10px;" onclick="sellCargo()">DESCARREGAR</button>
+        </div>
+
+        <div id="hud-drawer" class="hud-drawer hide-in-clean">
+          <div style="font-weight:800; color:#38bdf8; margin-bottom:4px;" id="hud-region-name">Setor: Órbita da Terra</div>
+          <div id="hud-mission-text" style="color:#cbd5e1; margin-bottom:6px;">Missão: Colete 150 poeiras estelares</div>
+          <div id="hud-mp-list" style="color:#fca5a5; font-weight:700;"></div>
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:8px;">
+        <canvas id="mini-radar" class="hide-in-clean" width="68" height="68"></canvas>
+        <div style="display:flex; gap:6px;" class="interactive">
+          <button class="btn btn-ghost btn-sm hide-in-clean" onclick="toggleHudDrawer()">📋 Info</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleCleanHud()">👁️ Tela</button>
+          <button class="btn btn-ghost btn-sm" onclick="returnToHangar()">🏠 Hangar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-layer interactive">
+      <div id="joystick-zone"><div id="joystick-knob"></div></div>
+      <div class="action-pad">
+        <button id="btn-brake" class="touch-btn">FREIO</button>
+        <button id="btn-boost" class="touch-btn">TURBO</button>
+        <button id="btn-laser" class="touch-btn laser" style="display:none;">🔫<br>LASER</button>
+        <button id="btn-missile" class="touch-btn missile" style="display:none;">🚀<br>MÍSSIL (<span id="missile-count-ui">0</span>)</button>
+        <button id="btn-suction" class="touch-btn suction">🌀<br>ASPIRAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="hangar-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🛸 HANGAR DE NAVES</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModals()">FECHAR</button>
+      </div>
+      <div id="ships-grid" class="grid-cards"></div>
+    </div>
+  </div>
+
+  <div id="upgrades-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>⚡ MELHORIAS DA NAVE</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModals()">FECHAR</button>
+      </div>
+      <div id="upgrades-grid" class="grid-cards"></div>
+    </div>
+  </div>
+
+  <div id="regions-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🌍 REGIÕES ESPACIAIS</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModals()">FECHAR</button>
+      </div>
+      <div id="regions-grid" class="grid-cards"></div>
+    </div>
+  </div>
+
+  <div id="multiplayer-modal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-header">
+        <h2>⚔️ MULTIPLAYER POR SALA</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModals()">FECHAR</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <label style="font-size:12px; color:#94a3b8;">Seu Nome de Piloto</label>
+        <input type="text" id="mp-player-name" maxlength="16" placeholder="Ex: PilotoAlfa" />
+
+        <div>
+          <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:6px;">Modo da Partida</label>
+          <div class="mode-selector">
+            <button id="mode-btn-rivalry" class="btn btn-danger btn-sm" onclick="setMultiplayerMode('rivalry')">⚔️ RIVALIDADE (PvP + Mísseis)</button>
+            <button id="mode-btn-coop" class="btn btn-ghost btn-sm" onclick="setMultiplayerMode('coop')">🤝 PACÍFICO (Coleta Livre)</button>
+          </div>
+        </div>
+
+        <div class="item-card">
+          <div class="item-title">1. Criar Nova Sala</div>
+          <div class="item-desc">Gere um código para enviar ao seu amigo em outro celular.</div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button class="btn btn-purple btn-sm" onclick="createMultiplayerRoom()">CRIAR SALA</button>
+            <span id="mp-room-code-display" style="font-weight:900; color:#fde047; letter-spacing:1.5px; font-size:15px;"></span>
+            <button id="btn-copy-code" class="btn btn-ghost btn-sm" style="display:none;" onclick="copyRoomCode()">COPIAR</button>
+          </div>
+        </div>
+
+        <div class="item-card">
+          <div class="item-title">2. Entrar na Sala de um Amigo</div>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="mp-join-input" placeholder="Digite o código (ex: SD-482)" style="text-transform:uppercase;" />
+            <button class="btn btn-sm" onclick="joinMultiplayerRoom()">ENTRAR</button>
+          </div>
+        </div>
+        <div id="mp-modal-log" style="font-size:12px; color:#38bdf8;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings-modal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-header">
+        <h2>⚙️ CONFIGURAÇÕES</h2>
+        <button class="btn btn-ghost btn-sm" onclick="closeModals()">FECHAR</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <label style="font-size:13px; display:flex; justify-content:space-between; margin-bottom:6px;">
+            <span>Sensibilidade do Controle</span><span id="sens-val">1.0x</span>
+          </label>
+          <input type="range" id="sens-slider" min="0.5" max="2.0" step="0.1" value="1.0" style="width:100%;" oninput="updateSensitivity(this.value)" />
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="checkForUpdatesManual()">🔄 Verificar Atualizações do App</button>
+        <button class="btn btn-ghost btn-sm" style="color:#f87171;" onclick="resetSaveData()">🗑️ Resetar Progresso</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js & PeerJS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+  <script>
+    // =========================================================
+    // 1. PWA / SERVICE WORKER AUTO-UPDATE HANDLER
+    // =========================================================
+    const APP_VERSION = '1.3.0';
+    let waitingWorker = null;
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js?v=' + APP_VERSION).then(reg => {
+          reg.update();
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                waitingWorker = newWorker;
+                document.getElementById('update-toast').style.display = 'flex';
+              }
+            });
+          });
+        }).catch(() => {});
+      });
+    }
+
+    function applyAppUpdate() {
+      if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      window.location.reload(true);
+    }
+
+    function checkForUpdatesManual() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(regs => {
+          regs.forEach(r => r.update());
+          showToast('Verificando nova versão...');
+        });
+      }
+    }
+
+    // =========================================================
+    // 2. GAME STATE & CONFIGURATIONS
+    // =========================================================
+    const DEFAULT_STATE = {
+      credits: 150,
+      xp: 0,
+      cargo: 0,
+      selectedShip: 'scout',
+      unlockedShips: ['scout'],
+      selectedRegion: 0,
+      unlockedRegions: [0],
+      upgrades: { power: 1, range: 1, speed: 1, capacity: 1, hull: 1 },
+      sensitivity: 1.0,
+      lastDaily: '',
+      missionTarget: 150,
+      missionProgress: 0,
+      playerName: 'Piloto-' + Math.floor(100 + Math.random() * 899)
+    };
+
+    let state = Object.assign({}, DEFAULT_STATE, JSON.parse(localStorage.getItem('sdc_save_v1') || '{}'));
+    if (!state.upgrades.hull) state.upgrades.hull = 1;
+    function saveState() { localStorage.setItem('sdc_save_v1', JSON.stringify(state)); }
+
+    const SHIPS = [
+      { id: 'scout', name: 'Falcão Orbital', price: 0, color: 0x38bdf8, accent: 0xf8fafc, style: 'scout', desc: 'Nave ágil de reconhecimento com propulsor duplo.' },
+      { id: 'harvester', name: 'Titã Coletor', price: 450, color: 0xf59e0b, accent: 0x1e293b, style: 'heavy', desc: 'Casco reforçado e turbina frontal de alta vazão.' },
+      { id: 'phantom', name: 'Espectro Void', price: 1200, color: 0xa855f7, accent: 0x22d3ee, style: 'stealth', desc: 'Asas invertidas furtivas com núcleo quântico.' },
+      { id: 'solaris', name: 'Soberana Solaris', price: 2800, color: 0xec4899, accent: 0xfde047, style: 'royal', desc: 'Engenharia estelar suprema com anel gravitacional.' }
+    ];
+
+    const UPGRADES_CONFIG = [
+      { key: 'power', name: 'Potência de Sucção', desc: 'Atrai poeira estelar muito mais rápido.', baseCost: 80, mult: 1.65 },
+      { key: 'range', name: 'Alcance Magnético', desc: 'Aumenta o raio do campo de aspiração.', baseCost: 90, mult: 1.65 },
+      { key: 'speed', name: 'Propulsores', desc: 'Aumenta a velocidade máxima de cruzeiro.', baseCost: 75, mult: 1.6 },
+      { key: 'capacity', name: 'Reservatório', desc: 'Armazena mais poeira antes de descarregar.', baseCost: 70, mult: 1.6 },
+      { key: 'hull', name: 'Blindagem de Combate', desc: 'Aumenta a vida da nave no Modo Rivalidade.', baseCost: 100, mult: 1.7 }
+    ];
+
+    const REGIONS = [
+      { id: 0, name: 'Órbita da Terra', cost: 0, bg: 0x040918, fog: 0x061026, dustColors: [0x38bdf8, 0x7dd3fc, 0x34d399], planetType: 'earth', valueMult: 1, desc: 'Planeta Terra com oceanos, continentes, nuvens e a Lua.' },
+      { id: 1, name: 'Nebulosa Dourada', cost: 600, bg: 0x160d05, fog: 0x221307, dustColors: [0xfbbf24, 0xf97316, 0xfef08a], planetType: 'desert', valueMult: 2.2, desc: 'Nuvens solares densas com alto valor comercial.' },
+      { id: 2, name: 'Fenda Púrpura', cost: 1800, bg: 0x11051d, fog: 0x1b092e, dustColors: [0xc084fc, 0xf472b6, 0x22d3ee], planetType: 'exotic', valueMult: 4.0, desc: 'Anomalia cósmica com partículas de matéria exótica.' }
+    ];
+
+    function getMaxCapacity() { return 100 + (state.upgrades.capacity - 1) * 75; }
+    function getSuctionRange() { return 16 + (state.upgrades.range - 1) * 5.5; }
+    function getSuctionPower() { return 26 + (state.upgrades.power - 1) * 9; }
+    function getShipSpeed() { return 34 + (state.upgrades.speed - 1) * 7; }
+    function getMaxHull() { return 100 + (state.upgrades.hull - 1) * 35; }
+
+    // =========================================================
+    // 3. PROCEDURAL PBR TEXTURES, EARTH TEXTURE & WEB AUDIO
+    // =========================================================
+    function createHullPBRTextures(primaryHex, accentHex) {
+      const cAlbedo = document.createElement('canvas'); cAlbedo.width = cAlbedo.height = 512;
+      const ctx = cAlbedo.getContext('2d');
+      const col = new THREE.Color(primaryHex);
+      ctx.fillStyle = `rgb(${Math.floor(col.r*255)},${Math.floor(col.g*255)},${Math.floor(col.b*255)})`;
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i <= 512; i += 64) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      for (let x = 8; x < 512; x += 64) {
+        for (let y = 8; y < 512; y += 64) {
+          ctx.fillRect(x, y, 4, 4);
+          ctx.fillRect(x + 44, y + 44, 4, 4);
+        }
+      }
+      const acc = new THREE.Color(accentHex);
+      ctx.fillStyle = `rgba(${Math.floor(acc.r*255)},${Math.floor(acc.g*255)},${Math.floor(acc.b*255)},0.85)`;
+      ctx.fillRect(0, 220, 512, 42);
+
+      const bumpCanvas = document.createElement('canvas'); bumpCanvas.width = bumpCanvas.height = 512;
+      const bctx = bumpCanvas.getContext('2d');
+      bctx.fillStyle = '#808080'; bctx.fillRect(0, 0, 512, 512);
+      bctx.strokeStyle = '#303030'; bctx.lineWidth = 4;
+      for (let i = 0; i <= 512; i += 64) {
+        bctx.beginPath(); bctx.moveTo(i, 0); bctx.lineTo(i, 512); bctx.stroke();
+        bctx.beginPath(); bctx.moveTo(0, i); bctx.lineTo(512, i); bctx.stroke();
+      }
+
+      return {
+        map: new THREE.CanvasTexture(cAlbedo),
+        bumpMap: new THREE.CanvasTexture(bumpCanvas)
+      };
+    }
+
+    // Realistic Procedural Planet Earth Textures (Oceans, Continents, Ice Caps & Clouds)
+    function createEarthTextures() {
+      const w = 1024, h = 512;
+      const surface = document.createElement('canvas'); surface.width = w; surface.height = h;
+      const ctx = surface.getContext('2d');
+
+      // Deep ocean gradient
+      const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
+      oceanGrad.addColorStop(0, '#0c4a6e');
+      oceanGrad.addColorStop(0.5, '#0369a1');
+      oceanGrad.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = oceanGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Continents shapes (Americas, Africa/Eurasia, Oceania)
+      const continents = [
+        // North & South America
+        { x: 230, y: 155, rx: 68, ry: 55, c: '#15803d' },
+        { x: 265, y: 215, rx: 32, ry: 25, c: '#166534' },
+        { x: 310, y: 310, rx: 46, ry: 85, c: '#15803d' },
+        { x: 320, y: 295, rx: 28, ry: 40, c: '#22c55e' },
+        // Europe & Africa
+        { x: 540, y: 145, rx: 62, ry: 38, c: '#166534' },
+        { x: 555, y: 265, rx: 56, ry: 78, c: '#ca8a04' },
+        { x: 565, y: 290, rx: 38, ry: 52, c: '#15803d' },
+        // Asia
+        { x: 700, y: 165, rx: 115, ry: 65, c: '#15803d' },
+        { x: 730, y: 195, rx: 65, ry: 30, c: '#a16207' },
+        // Australia
+        { x: 810, y: 335, rx: 42, ry: 28, c: '#b45309' }
+      ];
+
+      continents.forEach(ct => {
+        ctx.fillStyle = ct.c;
+        ctx.beginPath();
+        for (let a = 0; a < Math.PI * 2; a += 0.25) {
+          const jitter = 0.8 + 0.35 * Math.sin(a * 5 + ct.x);
+          const px = ct.x + Math.cos(a) * ct.rx * jitter;
+          const py = ct.y + Math.sin(a) * ct.ry * jitter;
+          if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Polar Ice Caps
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, w, 26);
+      ctx.fillRect(0, h - 28, w, 28);
+
+      // Cloud Layer Canvas
+      const clouds = document.createElement('canvas'); clouds.width = w; clouds.height = h;
+      const cctx = clouds.getContext('2d');
+      cctx.fillStyle = 'rgba(255,255,255,0.45)';
+      for (let i = 0; i < 160; i++) {
+        const cx = Math.random() * w;
+        const cy = 35 + Math.random() * (h - 70);
+        const rw = 25 + Math.random() * 85;
+        const rh = 6 + Math.random() * 14;
+        cctx.beginPath();
+        cctx.ellipse(cx, cy, rw, rh, (Math.random() - 0.5) * 0.3, 0, Math.PI * 2);
+        cctx.fill();
+      }
+
+      return {
+        map: new THREE.CanvasTexture(surface),
+        cloudMap: new THREE.CanvasTexture(clouds)
+      };
+    }
+
+    // Web Audio Ambient Space Synth + Combat SFX
+    class SpaceAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.started = false;
+      }
+      init() {
+        if (this.started) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.started = true;
+        this.startAmbientPad();
+      }
+      startAmbientPad() {
+        if (!this.ctx) return;
+        const notes = [110, 164.81, 196.00, 246.94];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.value = freq;
+          gain.gain.value = 0.016;
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+        });
+      }
+      playCollect(pitchMult = 1) {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520 * pitchMult, now);
+        osc.frequency.exponentialRampToValueAtTime(980 * pitchMult, now + 0.09);
+        gain.gain.setValueAtTime(0.055, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.1);
+      }
+      playLaser() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.exponentialRampToValueAtTime(190, now + 0.14);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.15);
+      }
+      playMissile() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.35);
+        g.gain.setValueAtTime(0.09, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.36);
+      }
+      playExplosion() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(130, now);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.55);
+        g.gain.setValueAtTime(0.16, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.58);
+      }
+      playUpgrade() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        [440, 554, 659, 880].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.frequency.value = f;
+          g.gain.setValueAtTime(0.06, now + i * 0.06);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.18);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(now + i * 0.06); osc.stop(now + i * 0.06 + 0.18);
+        });
+      }
+    }
+    const audio = new SpaceAudio();
+    window.addEventListener('pointerdown', () => audio.init(), { once: true });
+
+    function toggleAudio() {
+      audio.init();
+      audio.muted = !audio.muted;
+      if (audio.ctx) audio.muted ? audio.ctx.suspend() : audio.ctx.resume();
+      document.getElementById('btn-audio-menu').textContent = audio.muted ? '🔇 Mudo' : '🔊 Som';
+    }
+
+    // =========================================================
+    // 4. THREE.JS 3D SCENE, EARTH, SHIPS & ROUND STAR DUST
+    // =========================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1600);
+
+    const ambientLight = new THREE.AmbientLight(0x64748b, 1.35);
+    scene.add(ambientLight);
+    const sunLight = new THREE.DirectionalLight(0xffffff, 2.3);
+    sunLight.position.set(140, 180, 110);
+    scene.add(sunLight);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.0);
+    rimLight.position.set(-100, -60, -120);
+    scene.add(rimLight);
+
+    function buildShipMesh(shipId) {
+      const cfg = SHIPS.find(s => s.id === shipId) || SHIPS[0];
+      const tex = createHullPBRTextures(cfg.color, cfg.accent);
+      const hullMat = new THREE.MeshStandardMaterial({
+        map: tex.map, bumpMap: tex.bumpMap, bumpScale: 0.08,
+        metalness: 0.65, roughness: 0.32
+      });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0f172a, metalness: 0.1, roughness: 0.08, clearcoat: 1.0, emissive: 0x0284c7, emissiveIntensity: 0.25
+      });
+      const glowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+      const group = new THREE.Group();
+
+      const bodyGeo = cfg.style === 'heavy'
+        ? new THREE.CylinderGeometry(1.1, 1.5, 5.2, 8)
+        : new THREE.ConeGeometry(1.35, 5.6, 8);
+      bodyGeo.rotateX(Math.PI / 2);
+      group.add(new THREE.Mesh(bodyGeo, hullMat));
+
+      const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 12), glassMat);
+      canopy.scale.set(0.85, 0.65, 1.7);
+      canopy.position.set(0, 0.65, 0.4);
+      group.add(canopy);
+
+      const wingSpan = cfg.style === 'stealth' ? 5.6 : cfg.style === 'royal' ? 6.2 : 4.6;
+      const wingGeo = new THREE.BoxGeometry(wingSpan, 0.16, 1.8);
+      const wings = new THREE.Mesh(wingGeo, hullMat);
+      wings.position.set(0, 0, -0.7);
+      if (cfg.style === 'stealth') wings.rotation.y = 0.22;
+      group.add(wings);
+
+      if (cfg.style === 'royal') {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.12, 10, 32), hullMat);
+        ring.position.set(0, 0, -1.2);
+        group.add(ring);
+      }
+
+      [-0.85, 0.85].forEach(x => {
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.8, 12), hullMat);
+        nozzle.rotation.x = Math.PI / 2;
+        nozzle.position.set(x, -0.1, -2.6);
+        group.add(nozzle);
+
+        const flame = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), glowMat);
+        flame.scale.set(1, 1, 2.2);
+        flame.position.set(x, -0.1, -3.1);
+        group.add(flame);
+      });
+
+      const beamGeo = new THREE.ConeGeometry(3.6, 11, 24, 1, true);
+      beamGeo.rotateX(-Math.PI / 2);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false
+      });
+      const suctionBeam = new THREE.Mesh(beamGeo, beamMat);
+      suctionBeam.position.set(0, 0, 7.5);
+      suctionBeam.visible = false;
+      group.add(suctionBeam);
+      group.userData.suctionBeam = suctionBeam;
+
+      return group;
+    }
+
+    let playerShip = buildShipMesh(state.selectedShip);
+    scene.add(playerShip);
+
+    function rebuildPlayerShip() {
+      const pos = playerShip.position.clone();
+      const rot = playerShip.rotation.clone();
+      scene.remove(playerShip);
+      playerShip = buildShipMesh(state.selectedShip);
+      playerShip.position.copy(pos);
+      playerShip.rotation.copy(rot);
+      scene.add(playerShip);
+    }
+
+    // Environment & Planets (Including Realistic Planet Earth)
+    const envGroup = new THREE.Group();
+    scene.add(envGroup);
+    let earthMesh = null;
+    let earthCloudsMesh = null;
+    let moonMesh = null;
+
+    function createRoundStarfield(count, spread, size) {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count * 3; i++) pos[i] = (Math.random() - 0.5) * spread;
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uSize: { value: size * renderer.getPixelRatio() } },
+        vertexShader: `
+          uniform float uSize;
+          void main() {
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = uSize * (300.0 / -mvPosition.z);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          void main() {
+            float d = distance(gl_PointCoord, vec2(0.5));
+            if (d > 0.5) discard;
+            float alpha = pow(1.0 - (d * 2.0), 2.2);
+            gl_FragColor = vec4(0.85, 0.94, 1.0, alpha);
+          }
+        `,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      return new THREE.Points(geo, mat);
+    }
+    scene.add(createRoundStarfield(1800, 1400, 2.4));
+
+    // Round GLSL Star Dust
+    const DUST_COUNT = 650;
+    const dustPositions = new Float32Array(DUST_COUNT * 3);
+    const dustColors = new Float32Array(DUST_COUNT * 3);
+    const dustSizes = new Float32Array(DUST_COUNT);
+    const dustMeta = [];
+
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    dustGeo.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
+    dustGeo.setAttribute('aSize', new THREE.BufferAttribute(dustSizes, 1));
+
+    const dustMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: renderer.getPixelRatio() }
+      },
+      vertexShader: `
+        attribute float aSize;
+        attribute vec3 color;
+        varying vec3 vColor;
+        uniform float uPixelRatio;
+        void main() {
+          vColor = color;
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * uPixelRatio * (260.0 / max(12.0, -mvPosition.z));
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        void main() {
+          float d = distance(gl_PointCoord, vec2(0.5));
+          if (d > 0.5) discard;
+          float core = smoothstep(0.5, 0.05, d);
+          float halo = pow(1.0 - d * 2.0, 2.5);
+          gl_FragColor = vec4(vColor + core * 0.35, halo * 0.95);
+        }
+      `,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+
+    scene.add(new THREE.Points(dustGeo, dustMat));
+
+    function spawnDustCluster(idx, region) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 25 + Math.random() * 270;
+      const y = (Math.random() - 0.5) * 90;
+      dustPositions[idx * 3] = Math.cos(angle) * dist;
+      dustPositions[idx * 3 + 1] = y;
+      dustPositions[idx * 3 + 2] = Math.sin(angle) * dist;
+
+      const isRare = Math.random() < 0.08;
+      const hex = isRare ? 0xfde047 : region.dustColors[Math.floor(Math.random() * region.dustColors.length)];
+      const c = new THREE.Color(hex);
+      dustColors[idx * 3] = c.r;
+      dustColors[idx * 3 + 1] = c.g;
+      dustColors[idx * 3 + 2] = c.b;
+      dustSizes[idx] = isRare ? 7.5 : (3.4 + Math.random() * 2.6);
+      dustMeta[idx] = { value: isRare ? 8 : 1, isRare };
+    }
+
+    function loadRegionEnvironment(regionIdx) {
+      const reg = REGIONS[regionIdx] || REGIONS[0];
+      scene.background = new THREE.Color(reg.bg);
+      scene.fog = new THREE.FogExp2(reg.fog, 0.002);
+
+      while (envGroup.children.length) envGroup.remove(envGroup.children[0]);
+      earthMesh = null; earthCloudsMesh = null; moonMesh = null;
+
+      if (reg.planetType === 'earth') {
+        const eTex = createEarthTextures();
+        earthMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(48, 48, 48),
+          new THREE.MeshStandardMaterial({ map: eTex.map, roughness: 0.65, metalness: 0.1 })
+        );
+        earthMesh.position.set(125, 22, -195);
+        envGroup.add(earthMesh);
+
+        // Clouds layer
+        earthCloudsMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(49.2, 48, 48),
+          new THREE.MeshStandardMaterial({ map: eTex.cloudMap, transparent: true, opacity: 0.85, depthWrite: false })
+        );
+        earthCloudsMesh.position.copy(earthMesh.position);
+        envGroup.add(earthCloudsMesh);
+
+        // Atmospheric blue halo
+        const atmo = new THREE.Mesh(
+          new THREE.SphereGeometry(52.5, 36, 36),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.14, side: THREE.BackSide })
+        );
+        atmo.position.copy(earthMesh.position);
+        envGroup.add(atmo);
+
+        // Moon orbiting Earth
+        moonMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(11, 28, 28),
+          new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.92 })
+        );
+        moonMesh.position.set(52, 46, -150);
+        envGroup.add(moonMesh);
+      } else {
+        const pCol = reg.planetType === 'desert' ? 0xd97706 : 0x7e22ce;
+        earthMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(38, 36, 36),
+          new THREE.MeshStandardMaterial({ color: pCol, roughness: 0.75 })
+        );
+        earthMesh.position.set(115, 28, -170);
+        envGroup.add(earthMesh);
+
+        if (reg.planetType === 'exotic') {
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(48, 68, 48),
+            new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide, transparent: true, opacity: 0.35 })
+          );
+          ring.position.copy(earthMesh.position);
+          ring.rotation.x = Math.PI / 2.6;
+          envGroup.add(ring);
+        }
+      }
+
+      for (let i = 0; i < DUST_COUNT; i++) spawnDustCluster(i, reg);
+      dustGeo.attributes.position.needsUpdate = true;
+      dustGeo.attributes.color.needsUpdate = true;
+      dustGeo.attributes.aSize.needsUpdate = true;
+    }
+
+    loadRegionEnvironment(state.selectedRegion);
+
+    // =========================================================
+    // 5. RIVALRY COMBAT SYSTEM (LASERS, COLLECTIBLE MISSILES & RESPAWN)
+    // =========================================================
+    let mpMode = 'rivalry'; // 'rivalry' or 'coop'
+    let playerHP = getMaxHull();
+    let isDead = false;
+    let missileAmmo = 0;
+    const projectiles = []; // { mesh, vel, isMissile, owner, life }
+    const missilePickups = []; // { mesh, active, respawnTimer }
+
+    function createMissilePickup(x, y, z) {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.45, 2.6, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.6, metalness: 0.7 })
+      );
+      body.rotation.z = Math.PI / 4;
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.6, 0.1, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      grp.add(body, halo);
+      grp.position.set(x, y, z);
+      grp.visible = false;
+      scene.add(grp);
+      missilePickups.push({ mesh: grp, active: true, respawnTimer: 0 });
+    }
+
+    // Spawn 14 collectible missile crates across the map
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const r = 55 + (i % 3) * 55;
+      createMissilePickup(Math.cos(a) * r, ((i % 3) - 1) * 14, Math.sin(a) * r);
+    }
+
+    function updateMissilePickupsVisibility() {
+      const show = isPlaying && conn && conn.open && mpMode === 'rivalry';
+      missilePickups.forEach(p => {
+        p.mesh.visible = show && p.active;
+      });
+    }
+
+    function spawnProjectile(originPos, forwardDir, isMissile, owner) {
+      const geo = isMissile
+        ? new THREE.ConeGeometry(0.55, 2.6, 10)
+        : new THREE.SphereGeometry(0.35, 8, 8);
+      if (isMissile) geo.rotateX(Math.PI / 2);
+
+      const mat = new THREE.MeshBasicMaterial({
+        color: isMissile ? 0xfbbf24 : (owner === 'local' ? 0xef4444 : 0xa855f7)
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(originPos).addScaledVector(forwardDir, 4.2);
+      mesh.lookAt(mesh.position.clone().add(forwardDir));
+      scene.add(mesh);
+
+      const speed = isMissile ? 92 : 135;
+      projectiles.push({
+        mesh,
+        vel: forwardDir.clone().multiplyScalar(speed),
+        isMissile,
+        owner,
+        life: isMissile ? 3.5 : 1.4
+      });
+    }
+
+    let lastLaserTime = 0;
+    function fireLaser() {
+      if (!isPlaying || isDead || mpMode !== 'rivalry') return;
+      if (performance.now() - lastLaserTime < 260) return;
+      lastLaserTime = performance.now();
+
+      const forward = new THREE.Vector3(
+        Math.sin(shipYaw) * Math.cos(shipPitch),
+        Math.sin(shipPitch),
+        Math.cos(shipYaw) * Math.cos(shipPitch)
+      );
+      spawnProjectile(playerShip.position, forward, false, 'local');
+      audio.playLaser();
+
+      if (conn && conn.open) {
+        conn.send({
+          type: 'fire', isMissile: false,
+          px: playerShip.position.x, py: playerShip.position.y, pz: playerShip.position.z,
+          dx: forward.x, dy: forward.y, dz: forward.z
+        });
+      }
+    }
+
+    function fireHomingMissile() {
+      if (!isPlaying || isDead || mpMode !== 'rivalry') return;
+      if (missileAmmo <= 0) return showToast('Sem mísseis! Colete caixas douradas pelo espaço.');
+      missileAmmo--;
+      document.getElementById('missile-count-ui').textContent = missileAmmo;
+
+      const forward = new THREE.Vector3(
+        Math.sin(shipYaw) * Math.cos(shipPitch),
+        Math.sin(shipPitch),
+        Math.cos(shipYaw) * Math.cos(shipPitch)
+      );
+      spawnProjectile(playerShip.position, forward, true, 'local');
+      audio.playMissile();
+      showToast('🚀 Míssil teleguiado lançado!');
+
+      if (conn && conn.open) {
+        conn.send({
+          type: 'fire', isMissile: true,
+          px: playerShip.position.x, py: playerShip.position.y, pz: playerShip.position.z,
+          dx: forward.x, dy: forward.y, dz: forward.z
+        });
+      }
+    }
+
+    function takeDamage(amount, attackerName) {
+      if (isDead || mpMode !== 'rivalry') return;
+      playerHP = Math.max(0, playerHP - amount);
+      refreshUI();
+
+      if (playerHP <= 0) {
+        isDead = true;
+        isSuctionActive = false;
+        playerShip.visible = false;
+        audio.playExplosion();
+
+        const lostCargo = Math.floor(state.cargo * 0.5);
+        state.cargo = Math.max(0, state.cargo - lostCargo);
+        saveState();
+        refreshUI();
+
+        if (conn && conn.open) {
+          conn.send({ type: 'destroyed', killer: attackerName, stolenCargo: lostCargo });
+        }
+
+        document.getElementById('respawn-killer-msg').textContent =
+          `${attackerName || 'Seu rival'} destruiu sua nave! (-${lostCargo} poeiras)`;
+        const ov = document.getElementById('respawn-overlay');
+        ov.classList.add('active');
+
+        let count = 5;
+        document.getElementById('respawn-timer').textContent = count;
+        const iv = setInterval(() => {
+          count--;
+          document.getElementById('respawn-timer').textContent = count;
+          if (count <= 0) {
+            clearInterval(iv);
+            ov.classList.remove('active');
+            isDead = false;
+            playerHP = getMaxHull();
+            playerShip.visible = true;
+            playerShip.position.set((Math.random() - 0.5) * 140, 15, (Math.random() - 0.5) * 140);
+            refreshUI();
+            showToast('🛡️ Nave restaurada em órbita!');
+          }
+        }, 1000);
+      }
+    }
+
+    // =========================================================
+    // 6. FLIGHT CONTROLS & CAMERA
+    // =========================================================
+    let isPlaying = false;
+    let hangarYaw = 0.6;
+    let isDraggingHangar = false;
+    let lastPointerX = 0;
+
+    canvas.addEventListener('pointerdown', e => {
+      if (!isPlaying) { isDraggingHangar = true; lastPointerX = e.clientX; }
+    });
+    window.addEventListener('pointermove', e => {
+      if (!isPlaying && isDraggingHangar) {
+        hangarYaw += (e.clientX - lastPointerX) * 0.012;
+        lastPointerX = e.clientX;
+      }
+    });
+    window.addEventListener('pointerup', () => { isDraggingHangar = false; });
+
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyVec = { x: 0, y: 0 };
+    let joyTouchId = null;
+
+    function handleJoystickMove(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = (dx / maxR) * state.sensitivity;
+      joyVec.y = (dy / maxR) * state.sensitivity;
+    }
+
+    joyZone.addEventListener('touchstart', e => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      handleJoystickMove(t.clientX, t.clientY);
+    }, { passive: false });
+
+    joyZone.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) handleJoystickMove(t.clientX, t.clientY);
+      }
+    }, { passive: false });
+
+    joyZone.addEventListener('touchend', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          joyTouchId = null;
+          joyVec = { x: 0, y: 0 };
+          joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+      }
+    });
+
+    let isSuctionActive = false;
+    let isBoostActive = false;
+    let isBrakeActive = false;
+
+    function bindHoldButton(id, setter) {
+      const el = document.getElementById(id);
+      const on = e => { e.preventDefault(); setter(true); el.classList.add('active'); };
+      const off = e => { e.preventDefault(); setter(false); el.classList.remove('active'); };
+      el.addEventListener('touchstart', on, { passive: false });
+      el.addEventListener('touchend', off);
+      el.addEventListener('mousedown', on);
+      el.addEventListener('mouseup', off);
+      el.addEventListener('mouseleave', off);
+    }
+    bindHoldButton('btn-suction', v => isSuctionActive = v);
+    bindHoldButton('btn-boost', v => isBoostActive = v);
+    bindHoldButton('btn-brake', v => isBrakeActive = v);
+
+    document.getElementById('btn-laser').addEventListener('touchstart', e => { e.preventDefault(); fireLaser(); }, { passive: false });
+    document.getElementById('btn-laser').addEventListener('mousedown', e => { e.preventDefault(); fireLaser(); });
+    document.getElementById('btn-missile').addEventListener('touchstart', e => { e.preventDefault(); fireHomingMissile(); }, { passive: false });
+    document.getElementById('btn-missile').addEventListener('mousedown', e => { e.preventDefault(); fireHomingMissile(); });
+
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'Space') isSuctionActive = true;
+      if (e.code === 'KeyF') fireLaser();
+      if (e.code === 'KeyG') fireHomingMissile();
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') isSuctionActive = false; });
+
+    // =========================================================
+    // 7. PEERJS MULTIPLAYER (RIVALRY & CO-OP)
+    // =========================================================
+    let peer = null;
+    let conn = null;
+    let remoteShip = null;
+    let remoteName = 'Rival';
+
+    function setMultiplayerMode(mode) {
+      mpMode = mode;
+      document.getElementById('mode-btn-rivalry').className = mode === 'rivalry' ? 'btn btn-danger btn-sm' : 'btn btn-ghost btn-sm';
+      document.getElementById('mode-btn-coop').className = mode === 'coop' ? 'btn btn-sm' : 'btn btn-ghost btn-sm';
+      if (conn && conn.open) conn.send({ type: 'mode', mode });
+      updateCombatHUD();
+      updateMissilePickupsVisibility();
+    }
+
+    function updateCombatHUD() {
+      const inRivalry = conn && conn.open && mpMode === 'rivalry';
+      document.getElementById('hud-hp-wrap').style.display = inRivalry ? 'flex' : 'none';
+      document.getElementById('hud-rivalry-badge').style.display = inRivalry ? 'inline-block' : 'none';
+      document.getElementById('btn-laser').style.display = inRivalry ? 'flex' : 'none';
+      document.getElementById('btn-missile').style.display = inRivalry ? 'flex' : 'none';
+    }
+
+    function ensureRemoteShip(shipId = 'scout') {
+      if (!remoteShip) {
+        remoteShip = buildShipMesh(shipId);
+        scene.add(remoteShip);
+      }
+    }
+
+    function setupConnection(connection) {
+      conn = connection;
+      conn.on('open', () => {
+        document.getElementById('mp-modal-log').textContent = 'Conectado com sucesso!';
+        document.getElementById('mp-status-footer').textContent =
+          mpMode === 'rivalry' ? '⚔️ Multiplayer: Rivalidade' : '🤝 Multiplayer: Pacífico';
+        showToast('Piloto conectado na sala!');
+        playerHP = getMaxHull();
+        updateCombatHUD();
+        updateMissilePickupsVisibility();
+        conn.send({ type: 'hello', name: state.playerName, ship: state.selectedShip, mode: mpMode });
+      });
+      conn.on('data', data => {
+        if (data.type === 'hello') {
+          remoteName = data.name || 'Rival';
+          if (data.mode) setMultiplayerMode(data.mode);
+          ensureRemoteShip(data.ship);
+        } else if (data.type === 'mode') {
+          setMultiplayerMode(data.mode);
+          showToast(data.mode === 'rivalry' ? '⚔️ Modo Rivalidade Ativado!' : '🤝 Modo Pacífico Ativado!');
+        } else if (data.type === 'pos') {
+          ensureRemoteShip(data.ship);
+          remoteShip.visible = !data.isDead;
+          remoteShip.position.set(data.x, data.y, data.z);
+          remoteShip.rotation.set(data.rx, data.ry, data.rz);
+          remoteShip.userData.suctionBeam.visible = !!data.suction;
+          document.getElementById('hud-mp-list').textContent = `👤 ${remoteName}: ${data.cargo} poeiras`;
+        } else if (data.type === 'collect') {
+          spawnDustCluster(data.idx, REGIONS[state.selectedRegion]);
+          dustGeo.attributes.position.needsUpdate = true;
+        } else if (data.type === 'fire') {
+          spawnProjectile(
+            new THREE.Vector3(data.px, data.py, data.pz),
+            new THREE.Vector3(data.dx, data.dy, data.dz),
+            data.isMissile,
+            'remote'
+          );
+        } else if (data.type === 'hit') {
+          takeDamage(data.dmg, remoteName);
+        } else if (data.type === 'destroyed') {
+          audio.playExplosion();
+          const bonus = Math.min(getMaxCapacity() - state.cargo, (data.stolenCargo || 25) + 20);
+          state.cargo += bonus;
+          state.credits += 60;
+          saveState();
+          refreshUI();
+          showToast(`💥 Você destruiu ${remoteName}! +${bonus} poeiras e +60 créditos!`);
+        } else if (data.type === 'pickup_missile') {
+          const p = missilePickups[data.idx];
+          if (p) { p.active = false; p.respawnTimer = 14; p.mesh.visible = false; }
+        }
+      });
+      conn.on('close', () => {
+        if (remoteShip) { scene.remove(remoteShip); remoteShip = null; }
+        document.getElementById('mp-status-footer').textContent = 'Modo Solo';
+        updateCombatHUD();
+        updateMissilePickupsVisibility();
+        showToast('O outro piloto saiu da sala.');
+      });
+    }
+
+    function createMultiplayerRoom() {
+      const nameVal = document.getElementById('mp-player-name').value.trim();
+      if (nameVal) { state.playerName = nameVal; saveState(); }
+      const shortCode = 'SD-' + Math.floor(100 + Math.random() * 899);
+      document.getElementById('mp-modal-log').textContent = 'Criando sala...';
+      if (peer) peer.destroy();
+      peer = new Peer(shortCode);
+      peer.on('open', id => {
+        document.getElementById('mp-room-code-display').textContent = id;
+        document.getElementById('btn-copy-code').style.display = 'inline-block';
+        document.getElementById('mp-modal-log').textContent = 'Sala pronta! Compartilhe o código acima.';
+      });
+      peer.on('connection', connection => setupConnection(connection));
+      peer.on('error', err => {
+        document.getElementById('mp-modal-log').textContent = 'Erro de conexão: ' + err.type;
+      });
+    }
+
+    function joinMultiplayerRoom() {
+      const nameVal = document.getElementById('mp-player-name').value.trim();
+      if (nameVal) { state.playerName = nameVal; saveState(); }
+      const code = document.getElementById('mp-join-input').value.trim().toUpperCase();
+      if (!code) return showToast('Digite o código da sala!');
+      document.getElementById('mp-modal-log').textContent = 'Conectando à sala ' + code + '...';
+      if (peer) peer.destroy();
+      peer = new Peer();
+      peer.on('open', () => {
+        const connection = peer.connect(code);
+        setupConnection(connection);
+      });
+      peer.on('error', err => {
+        document.getElementById('mp-modal-log').textContent = 'Não foi possível entrar: ' + err.type;
+      });
+    }
+
+    function copyRoomCode() {
+      const code = document.getElementById('mp-room-code-display').textContent;
+      navigator.clipboard?.writeText(code);
+      showToast('Código ' + code + ' copiado!');
+    }
+
+    // =========================================================
+    // 8. UI, PROGRESSION & MAIN LOOP
+    // =========================================================
+    let comboCount = 0;
+    let comboTimer = 0;
+    let shipYaw = 0;
+    let shipPitch = 0;
+    let currentSpeed = 0;
+    let lastNetSend = 0;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-msg');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function getRankName(xp) {
+      if (xp >= 4000) return 'Lenda Cósmica';
+      if (xp >= 1800) return 'Mestre Estelar';
+      if (xp >= 700) return 'Comandante';
+      if (xp >= 250) return 'Explorador';
+      return 'Cadete Estelar';
+    }
+
+    function refreshUI() {
+      document.getElementById('menu-credits').textContent = Math.floor(state.credits);
+      document.getElementById('menu-rank').textContent = getRankName(state.xp);
+      document.getElementById('hud-credits').textContent = Math.floor(state.credits);
+      document.getElementById('mp-player-name').value = state.playerName;
+
+      const maxCap = getMaxCapacity();
+      const pct = Math.min(100, (state.cargo / maxCap) * 100);
+      const fillEl = document.getElementById('hud-tank-fill');
+      fillEl.style.width = pct + '%';
+      fillEl.classList.toggle('full', pct >= 95);
+      document.getElementById('hud-tank-text').textContent = `${Math.floor(state.cargo)}/${maxCap}`;
+      document.getElementById('btn-sell-quick').style.display = state.cargo > 0 ? 'inline-block' : 'none';
+
+      const hpPct = Math.max(0, (playerHP / getMaxHull()) * 100);
+      const hpEl = document.getElementById('hud-hp-fill');
+      hpEl.style.width = hpPct + '%';
+      hpEl.classList.toggle('low', hpPct <= 30);
+
+      const reg = REGIONS[state.selectedRegion];
+      document.getElementById('hud-region-name').textContent = `Setor: ${reg.name} (${reg.valueMult}x)`;
+      document.getElementById('hud-mission-text').textContent = `Missão: ${Math.floor(state.missionProgress)}/${state.missionTarget} poeiras`;
+    }
+
+    function sellCargo() {
+      if (state.cargo <= 0) return;
+      const reg = REGIONS[state.selectedRegion];
+      const earned = Math.floor(state.cargo * 1.5 * reg.valueMult);
+      state.credits += earned;
+      state.xp += Math.floor(state.cargo * 0.5);
+      state.cargo = 0;
+      audio.playUpgrade();
+      saveState();
+      refreshUI();
+      showToast(`+${earned} créditos recebidos!`);
+    }
+
+    function claimDailyReward() {
+      const today = new Date().toDateString();
+      if (state.lastDaily === today) return showToast('Bônus diário já resgatado hoje!');
+      state.lastDaily = today;
+      state.credits += 250;
+      audio.playUpgrade();
+      saveState();
+      refreshUI();
+      showToast('🎁 +250 Créditos Diários resgatados!');
+    }
+
+    function startFlight() {
+      audio.init();
+      isPlaying = true;
+      isDead = false;
+      playerHP = getMaxHull();
+      playerShip.visible = true;
+      playerShip.position.set(0, 0, 0);
+      shipYaw = 0; shipPitch = 0; currentSpeed = 12;
+      document.getElementById('menu-screen').classList.remove('active');
+      document.getElementById('hud-screen').classList.add('active');
+      updateCombatHUD();
+      updateMissilePickupsVisibility();
+      refreshUI();
+    }
+
+    function returnToHangar() {
+      if (state.cargo > 0) sellCargo();
+      isPlaying = false;
+      isSuctionActive = false;
+      playerShip.userData.suctionBeam.visible = false;
+      playerShip.visible = true;
+      playerShip.position.set(0, 0, 0);
+      playerShip.rotation.set(0, 0, 0);
+      document.getElementById('respawn-overlay').classList.remove('active');
+      document.getElementById('hud-screen').classList.remove('active');
+      document.getElementById('menu-screen').classList.add('active');
+      updateMissilePickupsVisibility();
+      refreshUI();
+    }
+
+    function toggleHudDrawer() { document.getElementById('hud-drawer').classList.toggle('open'); }
+    function toggleCleanHud() { document.body.classList.toggle('clean-hud'); }
+
+    function openModal(id) {
+      closeModals();
+      if (id === 'hangar-modal') renderShipsModal();
+      if (id === 'upgrades-modal') renderUpgradesModal();
+      if (id === 'regions-modal') renderRegionsModal();
+      document.getElementById(id).classList.add('active');
+    }
+
+    function closeModals() {
+      document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('active'));
+    }
+
+    function renderShipsModal() {
+      const grid = document.getElementById('ships-grid');
+      grid.innerHTML = SHIPS.map(s => {
+        const unlocked = state.unlockedShips.includes(s.id);
+        const selected = state.selectedShip === s.id;
+        return `
+          <div class="item-card ${selected ? 'selected' : ''}">
+            <div>
+              <div class="item-title">${s.name}</div>
+              <div class="item-desc">${s.desc}</div>
+            </div>
+            ${selected
+              ? `<button class="btn btn-ghost btn-sm" disabled>EQUIPADA</button>`
+              : unlocked
+                ? `<button class="btn btn-sm" onclick="selectShip('${s.id}')">EQUIPAR</button>`
+                : `<button class="btn btn-gold btn-sm" onclick="buyShip('${s.id}', ${s.price})">COMPRAR 🪙 ${s.price}</button>`
+            }
+          </div>`;
+      }).join('');
+    }
+
+    function selectShip(id) {
+      state.selectedShip = id;
+      rebuildPlayerShip();
+      saveState();
+      renderShipsModal();
+    }
+
+    function buyShip(id, price) {
+      if (state.credits < price) return showToast('Créditos insuficientes!');
+      state.credits -= price;
+      state.unlockedShips.push(id);
+      state.selectedShip = id;
+      rebuildPlayerShip();
+      audio.playUpgrade();
+      saveState();
+      refreshUI();
+      renderShipsModal();
+      showToast('Nova nave desbloqueada!');
+    }
+
+    function renderUpgradesModal() {
+      const grid = document.getElementById('upgrades-grid');
+      grid.innerHTML = UPGRADES_CONFIG.map(u => {
+        const lvl = state.upgrades[u.key];
+        const cost = Math.floor(u.baseCost * Math.pow(u.mult, lvl - 1));
+        const pct = Math.min(100, (lvl / 10) * 100);
+        return `
+          <div class="item-card">
+            <div>
+              <div class="item-title">${u.name} (Nv. ${lvl})</div>
+              <div class="item-desc">${u.desc}</div>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+            <button class="btn btn-gold btn-sm" onclick="buyUpgrade('${u.key}', ${cost})">EVOLUIR 🪙 ${cost}</button>
+          </div>`;
+      }).join('');
+    }
+
+    function buyUpgrade(key, cost) {
+      if (state.credits < cost) return showToast('Créditos insuficientes!');
+      state.credits -= cost;
+      state.upgrades[key]++;
+      if (key === 'hull') playerHP = getMaxHull();
+      audio.playUpgrade();
+      saveState();
+      refreshUI();
+      renderUpgradesModal();
+    }
+
+    function renderRegionsModal() {
+      const grid = document.getElementById('regions-grid');
+      grid.innerHTML = REGIONS.map(r => {
+        const unlocked = state.unlockedRegions.includes(r.id);
+        const selected = state.selectedRegion === r.id;
+        return `
+          <div class="item-card ${selected ? 'selected' : ''}">
+            <div>
+              <div class="item-title">${r.name} (${r.valueMult}x)</div>
+              <div class="item-desc">${r.desc}</div>
+            </div>
+            ${selected
+              ? `<button class="btn btn-ghost btn-sm" disabled>SETOR ATUAL</button>`
+              : unlocked
+                ? `<button class="btn btn-sm" onclick="selectRegion(${r.id})">VIAJAR</button>`
+                : `<button class="btn btn-gold btn-sm" onclick="buyRegion(${r.id}, ${r.cost})">DESBLOQUEAR 🪙 ${r.cost}</button>`
+            }
+          </div>`;
+      }).join('');
+    }
+
+    function selectRegion(id) {
+      state.selectedRegion = id;
+      loadRegionEnvironment(id);
+      saveState();
+      refreshUI();
+      renderRegionsModal();
+      showToast('Rota traçada para ' + REGIONS[id].name);
+    }
+
+    function buyRegion(id, cost) {
+      if (state.credits < cost) return showToast('Créditos insuficientes!');
+      state.credits -= cost;
+      state.unlockedRegions.push(id);
+      selectRegion(id);
+      audio.playUpgrade();
+    }
+
+    function updateSensitivity(val) {
+      state.sensitivity = parseFloat(val);
+      document.getElementById('sens-val').textContent = state.sensitivity.toFixed(1) + 'x';
+      saveState();
+    }
+
+    function resetSaveData() {
+      localStorage.removeItem('sdc_save_v1');
+      location.reload();
+    }
+
+    const radarCtx = document.getElementById('mini-radar').getContext('2d');
+    function drawRadar() {
+      radarCtx.clearRect(0, 0, 68, 68);
+      radarCtx.fillStyle = '#38bdf8';
+      radarCtx.beginPath(); radarCtx.arc(34, 34, 3, 0, Math.PI * 2); radarCtx.fill();
+
+      for (let i = 0; i < DUST_COUNT; i += 6) {
+        const dx = dustPositions[i * 3] - playerShip.position.x;
+        const dz = dustPositions[i * 3 + 2] - playerShip.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 140) {
+          const angle = Math.atan2(dz, dx) + shipYaw;
+          const r = (dist / 140) * 30;
+          radarCtx.fillStyle = dustMeta[i].isRare ? '#fde047' : 'rgba(125,211,252,0.7)';
+          radarCtx.fillRect(34 + Math.cos(angle) * r - 1, 34 + Math.sin(angle) * r - 1, 2, 2);
+        }
+      }
+
+      // Show Rival Ship in Red on Radar
+      if (remoteShip && remoteShip.visible) {
+        const dx = remoteShip.position.x - playerShip.position.x;
+        const dz = remoteShip.position.z - playerShip.position.z;
+        const dist = Math.min(140, Math.hypot(dx, dz));
+        const angle = Math.atan2(dz, dx) + shipYaw;
+        const r = (dist / 140) * 30;
+        radarCtx.fillStyle = '#ef4444';
+        radarCtx.beginPath();
+        radarCtx.arc(34 + Math.cos(angle) * r, 34 + Math.sin(angle) * r, 3.2, 0, Math.PI * 2);
+        radarCtx.fill();
+      }
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      dustMat.uniforms.uTime.value += dt;
+
+      // Rotate Earth & Clouds slowly
+      if (earthMesh) earthMesh.rotation.y += dt * 0.04;
+      if (earthCloudsMesh) earthCloudsMesh.rotation.y += dt * 0.065;
+
+      if (!isPlaying) {
+        hangarYaw += dt * 0.25;
+        playerShip.position.set(0, Math.sin(dustMat.uniforms.uTime.value * 2) * 0.25, 0);
+        playerShip.rotation.set(0.08, hangarYaw, 0);
+        camera.position.set(0, 3.2, 10.5);
+        camera.lookAt(0, 0.3, 0);
+      } else {
+        if (!isDead) {
+          let turnX = joyVec.x;
+          let turnY = joyVec.y;
+          if (keys['KeyA'] || keys['ArrowLeft']) turnX -= 1;
+          if (keys['KeyD'] || keys['ArrowRight']) turnX += 1;
+          if (keys['KeyW'] || keys['ArrowUp']) turnY -= 1;
+          if (keys['KeyS'] || keys['ArrowDown']) turnY += 1;
+
+          shipYaw -= turnX * 1.9 * dt;
+          shipPitch = THREE.MathUtils.clamp(shipPitch - turnY * 1.4 * dt, -0.75, 0.75);
+
+          const maxSpd = getShipSpeed() * (isBoostActive || keys['ShiftLeft'] ? 1.75 : 1.0);
+          const targetSpd = isBrakeActive ? 2 : maxSpd * 0.72;
+          currentSpeed = THREE.MathUtils.lerp(currentSpeed, targetSpd, dt * 3.5);
+
+          const forward = new THREE.Vector3(
+            Math.sin(shipYaw) * Math.cos(shipPitch),
+            Math.sin(shipPitch),
+            Math.cos(shipYaw) * Math.cos(shipPitch)
+          );
+          playerShip.position.addScaledVector(forward, currentSpeed * dt);
+          playerShip.rotation.set(-shipPitch, shipYaw, -turnX * 0.45);
+
+          const camOffset = forward.clone().multiplyScalar(-13.5).add(new THREE.Vector3(0, 4.2, 0));
+          camera.position.lerp(playerShip.position.clone().add(camOffset), dt * 7);
+          camera.lookAt(playerShip.position.clone().addScaledVector(forward, 10));
+
+          // Suction
+          playerShip.userData.suctionBeam.visible = isSuctionActive;
+          if (comboTimer > 0) {
+            comboTimer -= dt;
+            if (comboTimer <= 0) {
+              comboCount = 0;
+              document.getElementById('hud-combo').style.display = 'none';
+            }
+          }
+
+          if (isSuctionActive) {
+            const range = getSuctionRange();
+            const power = getSuctionPower();
+            const maxCap = getMaxCapacity();
+            let collectedAny = false;
+
+            for (let i = 0; i < DUST_COUNT; i++) {
+              const ix = i * 3;
+              const dx = playerShip.position.x - dustPositions[ix];
+              const dy = playerShip.position.y - dustPositions[ix + 1];
+              const dz = playerShip.position.z - dustPositions[ix + 2];
+              const dist = Math.hypot(dx, dy, dz);
+
+              if (dist < range) {
+                const pull = (power / Math.max(2.5, dist)) * dt * 3.2;
+                dustPositions[ix] += dx * pull;
+                dustPositions[ix + 1] += dy * pull;
+                dustPositions[ix + 2] += dz * pull;
+                collectedAny = true;
+
+                if (dist < 3.2) {
+                  if (state.cargo < maxCap) {
+                    comboCount++;
+                    comboTimer = 2.6;
+                    const mult = Math.min(5, 1 + Math.floor(comboCount / 12));
+                    const gain = dustMeta[i].value * mult;
+                    state.cargo = Math.min(maxCap, state.cargo + gain);
+                    state.missionProgress += gain;
+
+                    if (state.missionProgress >= state.missionTarget) {
+                      const bonus = Math.floor(state.missionTarget * 0.8);
+                      state.credits += bonus;
+                      state.missionProgress = 0;
+                      state.missionTarget = Math.floor(state.missionTarget * 1.45);
+                      showToast(`🎯 Missão concluída! +${bonus} créditos!`);
+                    }
+
+                    if (mult > 1) {
+                      const cb = document.getElementById('hud-combo');
+                      cb.style.display = 'inline-block';
+                      cb.textContent = `x${mult}`;
+                    }
+                    audio.playCollect(1 + mult * 0.08);
+                    spawnDustCluster(i, REGIONS[state.selectedRegion]);
+                    if (conn && conn.open) conn.send({ type: 'collect', idx: i });
+                  }
+                }
+              }
+            }
+            if (collectedAny) {
+              dustGeo.attributes.position.needsUpdate = true;
+              refreshUI();
+            }
+          }
+
+          // Collectible Missiles in Rivalry Mode
+          if (conn && conn.open && mpMode === 'rivalry') {
+            missilePickups.forEach((p, idx) => {
+              if (!p.active) {
+                p.respawnTimer -= dt;
+                if (p.respawnTimer <= 0) {
+                  p.active = true;
+                  p.mesh.visible = true;
+                }
+                return;
+              }
+              p.mesh.rotation.y += dt * 2.2;
+              if (playerShip.position.distanceTo(p.mesh.position) < 6.0) {
+                p.active = false;
+                p.respawnTimer = 14;
+                p.mesh.visible = false;
+                missileAmmo = Math.min(3, missileAmmo + 1);
+                document.getElementById('missile-count-ui').textContent = missileAmmo;
+                audio.playUpgrade();
+                showToast('🚀 Míssil Teleguiado coletado!');
+                conn.send({ type: 'pickup_missile', idx });
+              }
+            });
+          }
+        }
+
+        // Update Projectiles & Homing Missiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const pr = projectiles[i];
+          pr.life -= dt;
+
+          // Homing guidance toward rival ship
+          if (pr.isMissile) {
+            const target = pr.owner === 'local' ? remoteShip : playerShip;
+            if (target && target.visible) {
+              const desired = target.position.clone().sub(pr.mesh.position).normalize().multiplyScalar(92);
+              pr.vel.lerp(desired, dt * 4.5);
+              pr.mesh.lookAt(pr.mesh.position.clone().add(pr.vel));
+            }
+          }
+
+          pr.mesh.position.addScaledVector(pr.vel, dt);
+
+          // Hit detection when local player fires at remote rival
+          if (pr.owner === 'local' && remoteShip && remoteShip.visible) {
+            const hitRadius = pr.isMissile ? 5.2 : 4.0;
+            if (pr.mesh.position.distanceTo(remoteShip.position) < hitRadius) {
+              const dmg = pr.isMissile ? 55 : 16;
+              if (conn && conn.open) conn.send({ type: 'hit', dmg });
+              showToast(pr.isMissile ? '💥 Acerto direto de Míssil!' : '🎯 Acertou a nave rival!');
+              pr.life = 0;
+            }
+          }
+
+          if (pr.life <= 0) {
+            scene.remove(pr.mesh);
+            projectiles.splice(i, 1);
+          }
+        }
+
+        // Network Sync
+        if (conn && conn.open && performance.now() - lastNetSend > 60) {
+          lastNetSend = performance.now();
+          conn.send({
+            type: 'pos',
+            ship: state.selectedShip,
+            cargo: Math.floor(state.cargo),
+            suction: isSuctionActive,
+            isDead,
+            x: playerShip.position.x,
+            y: playerShip.position.y,
+            z: playerShip.position.z,
+            rx: playerShip.rotation.x,
+            ry: playerShip.rotation.y,
+            rz: playerShip.rotation.z
+          });
+        }
+
+        drawRadar();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    refreshUI();
+    animate();
+  </script>
+</body>
+</html>
